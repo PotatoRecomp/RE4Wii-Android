@@ -59,6 +59,8 @@ final class ReleaseNotes {
                     "Speedrun timer: a save loaded near the end now also stops the timer at the chosen end point instead of running through the credits.",
                     "Keyboard & Mouse: aiming with the mouse inside a rifle scope or binoculars is now smooth instead of jumping in coarse steps.",
                     "Play As: in the rope cutscene after Del Lago, the stand-in character's face no longer turns see-through.",
+                    "Play As Krauser: his mutated arm keeps its own textures after going through a loading door.",
+                    "Play As Ada: she no longer freezes in mid-air when jumping in the Salazar statue hall.",
                     "Infinite Health: survives heavy single hits larger than remaining health (such as Krauser's knife on Professional); instant-death moves still kill as before."},
                 new String[] {
                     "Separate Ways boulder chase: Easy QTE and Auto QTE may still not be enough on some phones. Being looked into.",

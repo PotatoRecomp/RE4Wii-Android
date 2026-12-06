@@ -2421,6 +2421,8 @@ extern "C" void BigPlayer_PrimBuffInit_80108948(CpuContext* ctx) {
 }
 REGISTER_NATIVE_FUNCTION_AS(0x80108948, BigPlayer_PrimBuffInit_80108948, "BigPlayer_PrimBuffInit_80108948");
 
+int RestoreStandInProps();  // below, with UpdateStandInProps
+
 extern "C" void PlayAs_ReadPlayerData_80141160(CpuContext* ctx) {
     uint32_t pG = 0, sys = 0, word = 0;
 #if !defined(__ANDROID__)
@@ -2493,6 +2495,9 @@ extern "C" void PlayAs_ReadPlayerData_80141160(CpuContext* ctx) {
         }
     }
 #endif
+    if (const int n = RestoreStandInProps(); n != 0) {
+        RT_LOGF(RT_TAG_OS, "cheats: play as: room load: %d player archive entries back to the stand-in's own\n", n);
+    }
     func_80141160(ctx);
     SyncPlayerSubArcToGlobal();
     LogMem2ArenaIfTracing("ReadPlayerData");
@@ -3399,7 +3404,7 @@ static uint32_t StandInBodyNParts() {
 extern "C" void func_96DD0778(CpuContext* ctx);
 extern "C" void PlayAs_AdaRightHand_96DD0778(CpuContext* ctx) {
     const uint32_t no = ctx->gpr[4];
-    const bool extPtr = PlayAsBoneMap::BoneMapOn() && IsExternalHandPtr(no);
+    const bool extPtr = (PlayAsBoneMap::BoneMapOn() && IsExternalHandPtr(no)) || (no >= 0x80000000u && IsTpl(no));
     if (StandInPlaying() == 2 && IsRoomPlayer(ctx->gpr[3]) &&
         ((no == 1u && g_standInHoldsLeonWeapon) || extPtr)) {
         ctx->gpr[4] = 0;
@@ -3424,7 +3429,7 @@ extern "C" void PlayAs_AdaLeftHand_96DD089C(CpuContext* ctx) {
     const uint32_t no = ctx->gpr[4];
     if (StandInPlaying() == 2 && no != 0x63u) {
         uint32_t mapped = no;
-        const bool extPtr = PlayAsBoneMap::BoneMapOn() && IsExternalHandPtr(no);
+        const bool extPtr = (PlayAsBoneMap::BoneMapOn() && IsExternalHandPtr(no)) || (no >= 0x80000000u && IsTpl(no));
         if ((extPtr || (g_standInHoldsLeonWeapon && no > 5u)) && IsRoomPlayer(ctx->gpr[3])) {
             mapped = kAdaLeftHand[AdaGripKind(g_standInWeaponNo)];
         } else if (no == 3u) {
@@ -3456,7 +3461,9 @@ void StandInLeftHand(int who, CpuContext* ctx, void (*fn)(CpuContext*)) {
     const uint32_t no = ctx->gpr[4];
     if (no != 0x63u && StandInPlaying() == who) {
         uint32_t mapped = no;
-        const bool extPtr = PlayAsBoneMap::BoneMapOn() && IsExternalHandPtr(no) && IsRoomPlayer(ctx->gpr[3]);
+        const bool extPtr =
+            ((PlayAsBoneMap::BoneMapOn() && IsExternalHandPtr(no)) || (no >= 0x80000000u && IsTpl(no))) &&
+            IsRoomPlayer(ctx->gpr[3]);
         if (extPtr) {
             mapped = (who == 3) ? 1u : (who == 4) ? 0u : 2u;
         } else if (no < 0x80000000u) {
@@ -3480,7 +3487,7 @@ void StandInLeftHand(int who, CpuContext* ctx, void (*fn)(CpuContext*)) {
 // room's player keeps its own open hand (0).
 void StandInRightHand(int who, CpuContext* ctx, void (*fn)(CpuContext*)) {
     const uint32_t no = ctx->gpr[4];
-    const bool extPtr = PlayAsBoneMap::BoneMapOn() && IsExternalHandPtr(no);
+    const bool extPtr = (PlayAsBoneMap::BoneMapOn() && IsExternalHandPtr(no)) || (no >= 0x80000000u && IsTpl(no));
     if (StandInPlaying() == who && IsRoomPlayer(ctx->gpr[3]) &&
         ((no == 1u && g_standInHoldsLeonWeapon) || extPtr)) {
         ctx->gpr[4] = 0;
@@ -4498,7 +4505,7 @@ extern "C" void func_800748C8(CpuContext* ctx);
 extern "C" void func_80074D6C(CpuContext* ctx);
 namespace {
 void WithLeonMotions(CpuContext* ctx, void (*routine)(CpuContext*), const uint32_t* set, int n, bool& logged,
-                     const char* what) {
+                     const char* what, bool force = false) {
     constexpr int kMax = 8;
     uint32_t pG = 0, arc = 0, count = 0, leonCount = 0;
     if (n > kMax || StandInPlaying() == 0 || !Memory::TryRead32(Cheats::kPGAddress, pG) ||
@@ -4508,7 +4515,7 @@ void WithLeonMotions(CpuContext* ctx, void (*routine)(CpuContext*), const uint32
         routine(ctx);
         return;
     }
-    bool missing = false, leonHasAll = true;
+    bool missing = force, leonHasAll = true;
     for (int i = 0; i < n; ++i) {
         const uint32_t e = set[i];
         uint32_t own = 0, next = 0, leon = 0, leonNext = 0;
@@ -4554,10 +4561,40 @@ extern "C" void PlayAs_Crouch_800748C8(CpuContext* ctx) {
 }
 REGISTER_NATIVE_FUNCTION_AS(0x800748C8, PlayAs_Crouch_800748C8, "PlayAs_Crouch_800748C8");
 
+// Jump-over / jump-fall (pl_R1_JumpFall, Wii 0x80074D6C) uses 0x5E..0x61 (air FCV, land FCV, air SEQ,
+// land SEQ). Besides Krauser's empty slots, Ada's archives have a shorter air motion (pl0b: 23 frames vs
+// Leon's 50; pl02: shifted +1 slot so 0x5E is 1 frame and 0x60 is an FCV). Because pl_R1_JumpFall relies
+// solely on the air motion's root curve to reach fallCheck(), Ada stops in mid-air at r226 (Salazar
+// statue) when jumping before the statue's hand arrives. Fall back to Leon's set whenever 0x5E has fewer
+// frames than Leon's or 0x60/0x61 is not a SEQ (kill switch: RE4_PLAY_AS_JUMP_LEON=0).
 extern "C" void PlayAs_JumpOver_80074D6C(CpuContext* ctx) {
     static const uint32_t kSet[] = {0x5E, 0x5F, 0x60, 0x61};
     static bool s_logged = false;
-    WithLeonMotions(ctx, func_80074D6C, kSet, 4, s_logged, "jumps over");
+    static const bool s_checkShort = []() {
+        const char* e = std::getenv("RE4_PLAY_AS_JUMP_LEON");
+        return e == nullptr || e[0] != '0';
+    }();
+    bool forceLeon = false;
+    if (s_checkShort && StandInPlaying() != 0) {
+        uint32_t pG = 0, arc = 0, count = 0, leonCount = 0;
+        if (Memory::TryRead32(Cheats::kPGAddress, pG) && Cheats::GuestPointer(pG) &&
+            Memory::TryRead32(pG + kPlayerArcOffset, arc) && Cheats::GuestPointer(arc) && arc != kLeonArcAddr &&
+            Memory::TryRead32(arc, count) && 0x62u <= count && LeonArchiveReady() &&
+            Memory::TryRead32(kLeonArcAddr, leonCount) && 0x62u <= leonCount) {
+            uint32_t own5E = 0, leon5E = 0, own60 = 0, own61 = 0;
+            uint32_t hOwn5E = 0, hLeon5E = 0, hOwn60 = 0, hOwn61 = 0;
+            if (Memory::TryRead32(arc + 0x5Eu * 4u, own5E) && Memory::TryRead32(arc + own5E, hOwn5E) &&
+                Memory::TryRead32(kLeonArcAddr + 0x5Eu * 4u, leon5E) &&
+                Memory::TryRead32(kLeonArcAddr + leon5E, hLeon5E) &&
+                Memory::TryRead32(arc + 0x60u * 4u, own60) && Memory::TryRead32(arc + own60, hOwn60) &&
+                Memory::TryRead32(arc + 0x61u * 4u, own61) && Memory::TryRead32(arc + own61, hOwn61)) {
+                const bool airTooShort = (hOwn5E >> 16) < (hLeon5E >> 16);
+                const bool seqBad = (((hOwn60 >> 8) & 0xFFu) != 0) || (((hOwn61 >> 8) & 0xFFu) != 0);
+                forceLeon = airTooShort || seqBad;
+            }
+        }
+    }
+    WithLeonMotions(ctx, func_80074D6C, kSet, 4, s_logged, "jumps over", forceLeon);
 }
 REGISTER_NATIVE_FUNCTION_AS(0x80074D6C, PlayAs_JumpOver_80074D6C, "PlayAs_JumpOver_80074D6C");
 
@@ -4942,17 +4979,27 @@ struct PropPatch {
 PropPatch g_props;
 } // namespace
 
-void UpdateStandInProps() {
+// Puts the player archive's own entries back. The next room's setModel (before its weapon read) takes the
+// stand-in's own TPLs from 16..26: Krauser's mutated arm (0x10) and its glow (0x19) got Leon's models there
+// after a loading door, drawn with wrong textures until the arm faded out (fazri03, r204, 2026-12-06).
+int RestoreStandInProps() {
+    int restored = 0;
     if (g_props.on) {
         for (uint32_t n = kPropFirst; n <= kPropLast; ++n) {
             uint32_t now = 0;
             const uint32_t k = n - kPropFirst;
             if (g_props.written[k] != 0 && Memory::TryRead32(g_props.arc + n * 4u, now) && now == g_props.written[k]) {
                 Memory::TryWrite32(g_props.arc + n * 4u, g_props.original[k]);
+                ++restored;
             }
         }
         g_props.on = false;
     }
+    return restored;
+}
+
+void UpdateStandInProps() {
+    RestoreStandInProps();
     uint32_t pG = 0, arc = 0, count = 0, leonCount = 0;
     if (StandInPlaying() == 0 || !g_standInHoldsLeonWeapon || !Memory::TryRead32(Cheats::kPGAddress, pG) ||
         !Memory::TryRead32(pG + kPlayerArcOffset, arc) || !Cheats::GuestPointer(arc) || arc == kLeonArcAddr ||
