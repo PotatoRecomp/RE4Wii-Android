@@ -2137,7 +2137,11 @@ REGISTER_NATIVE_FUNCTION_AS(0x8013A448, AutoAim_LockMove_8013A448, "AutoAim_Lock
 // D-pad steps stay untouched. Only with Auto Aim on, so Auto Aim Off stays the original game.
 // Kill switch: RE4_AIM_TURN_BOOST=0.
 extern "C" void func_8013B004(CpuContext* ctx);
+// The only hook on 0x8013B004: touch aim (GameTweaks::ApplyTouchAimDelta) runs here too. 2.1 gave it a
+// second REGISTER_NATIVE_FUNCTION_AS at the same address in game_tweaks.cpp; only one registration wins,
+// this one did on Android, and touch aim never moved the sight (2.1 report).
 extern "C" void AutoAim_PlWepLockCtrl_8013B004(CpuContext* ctx) {
+    GameTweaks::ApplyTouchAimDelta(ctx->gpr[3]);
     static uint32_t s_holdFrames = 0;
     static int s_holdSign = 0;
     uint32_t pl = 0;

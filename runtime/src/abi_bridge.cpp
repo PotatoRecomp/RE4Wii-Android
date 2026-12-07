@@ -313,6 +313,17 @@ void TranslatedFunctionRegistry::Register(TranslatedFunctionInfo info) {
     if (sameAddressIt != addressEntries.end()) {
         for (const size_t existingIndex : sameAddressIt->second) {
             const auto& existing = entries[existingIndex];
+            // Two different hand-written hooks on one address: only one of them would run, picked by static
+            // init order, and the other would be dead code without a word (2.1: touch aim's 0x8013B004 hook
+            // lost to Auto Aim's and touch aim did nothing on Android). Stop at boot so it never ships.
+            if (existing.kind == FunctionKind::Native && info.kind == FunctionKind::Native &&
+                existing.moduleId == info.moduleId && existing.entryPoint != info.entryPoint) {
+                RT_LOG(RT_TAG_RUNTIME) << "ERROR: two native hooks on 0x" << std::hex << info.address << std::dec
+                          << ": '" << existing.name << "' and '" << info.name << "'" << std::endl;
+                ShowRuntimeFatalPopup("two native hooks on one address",
+                                      "Two hand-written hooks claim the same guest address; merge them into one.");
+                std::abort();
+            }
             if (IsSameRegistration(existing, info)) {
                 RT_LOG(RT_TAG_RUNTIME) << "Duplicate " << KindLabel(info.kind) << " registration for " << info.name << " (0x"
                           << std::hex << info.address << ") ignored" << std::dec << std::endl;

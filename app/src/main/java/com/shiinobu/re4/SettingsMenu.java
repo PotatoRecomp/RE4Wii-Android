@@ -1685,7 +1685,10 @@ final class SettingsMenu {
         delParams.leftMargin = dp(2);
         control.addView(del, delParams);
 
-        card(code.name, about.length() > 0 ? about.toString() : null, control, false, true);
+        // Buttons go under the name: beside it, the arrows, Edit and Delete (long in some languages) took the
+        // whole width on narrow phones and the weighted On/Off chip shrank to nothing (2.1 tester report).
+        control.setMinimumHeight(dp(28));
+        card(code.name, about.length() > 0 ? about.toString() : null, control, true, true);
         if (!code.supported && !code.reason.isEmpty()) {
             final TextView reasonView = Ui.text(activity, translateGeckoReason(code.reason), 11, Ui.MUTED);
             reasonView.setPadding(dp(4), 0, dp(4), dp(4));

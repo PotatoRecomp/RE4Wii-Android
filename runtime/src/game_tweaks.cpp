@@ -3345,14 +3345,9 @@ extern "C" void TouchLook_CalcDepressionRatio_80089E8C(CpuContext* ctx) {
 }
 REGISTER_NATIVE_FUNCTION_AS(0x80089E8C, TouchLook_CalcDepressionRatio_80089E8C, "TouchLook_CalcDepressionRatio_80089E8C");
 
-// PlWepLockCtrl 0x8013B004 (r3 cPlayer*): apply direct touch aim deltas before the game's stick
-// update and motion blend so fast swipes are not capped by [-1, 1] stick clamping or repCtr.
-extern "C" void func_8013B004(CpuContext* ctx);
-extern "C" void TouchAim_PlWepLockCtrl_8013B004(CpuContext* ctx) {
-    GameTweaks::ApplyTouchAimDelta(ctx->gpr[3]);
-    func_8013B004(ctx);
-}
-REGISTER_NATIVE_FUNCTION_AS(0x8013B004, TouchAim_PlWepLockCtrl_8013B004, "TouchAim_PlWepLockCtrl_8013B004");
+// PlWepLockCtrl 0x8013B004 (r3 cPlayer*): ApplyTouchAimDelta runs before the game's stick update and
+// motion blend so fast swipes are not capped by [-1, 1] stick clamping or repCtr. Its hook is
+// AutoAim_PlWepLockCtrl_8013B004 in cheats.cpp: one address takes one native registration.
 
 // Fill Screen crop and the game's display copy setup. 0x80116DF8 (no arguments) reads the crop bit
 // (*pSys word 0, kPSysCropBars) and sets the copy source and Y scale from it, but the game only calls it

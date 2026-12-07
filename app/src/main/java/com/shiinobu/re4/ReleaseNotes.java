@@ -35,6 +35,14 @@ final class ReleaseNotes {
     }
 
     private static final Entry[] ALL = {
+        new Entry("2.1.1", "Hotfix", "2026-12-08",
+                new String[] {},
+                new String[] {
+                    "Touch aiming works again: in 2.1 dragging on the screen while aiming did not move the sight at all (with Auto Aim on or off).",
+                    "Custom Codes: each code's buttons (arrows, Edit, Delete, On/Off) now sit under its name, so the On/Off switch no longer shrinks to nothing on narrow phones or in long languages."},
+                new String[] {
+                    "Separate Ways boulder chase: Easy QTE and Auto QTE may still not be enough on some phones. Being looked into.",
+                    "Gyro Aim does not work in the shooting range minigame yet."}),
         new Entry("2.1", "Fixes from the 2.0 reports", "2026-12-08",
                 new String[] {
                     "Custom Codes: paste a whole Dolphin cheat file ([Gecko] / $Name) at once, reorder codes with up/down arrows, and edit a code's name or lines.",
