@@ -40,6 +40,8 @@ void RequestCutsceneReplay();
 void CutsceneReplayMark(const std::string& eventName);  // the event start (cheats.cpp)
 // Windows overlay (F10 > Cheats): the phone's toggles of the same name.
 bool InfiniteHealth();
+// Room save flag `no` of room `roomId` (cRoomData::getRoomSavePtr record). False when unreadable. Guest thread.
+bool RoomSaveFlag(uint32_t roomId, uint32_t no, bool& set);
 void SetInfiniteHealth(bool on);
 bool InfiniteAmmo();
 void SetInfiniteAmmo(bool on);

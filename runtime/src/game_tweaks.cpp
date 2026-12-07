@@ -1421,6 +1421,8 @@ void UpdateSpeedrun() {
     static bool s_r333MovieSeen = false;
     static bool s_r333MovieEnded = false;
     static bool s_r333ResultsSeen = false;
+    static uint32_t s_r333LastLrt = 0u, s_r333LastIgt = 0u;
+    static bool s_r333RealPath = false;  // event started from the ride (EvtSys on), not a room jump
     // A loaded save (no timed run) still shows the game clock; it stops at the end point too (2.1 report:
     // save loaded in r333, LRT kept running through the credits). No CSV / PB for it.
     static bool s_viewFrozen = false;
@@ -1430,6 +1432,9 @@ void UpdateSpeedrun() {
         s_r333MovieSeen = false;
         s_r333MovieEnded = false;
         s_r333ResultsSeen = false;
+        s_r333LastLrt = 0u;
+        s_r333LastIgt = 0u;
+        s_r333RealPath = false;
     };
 
     static const bool s_trace = [] {
@@ -1791,12 +1796,35 @@ void UpdateSpeedrun() {
     };
 
     // Track proven r333 jetski ending milestones (even across rno0 == 3 -> 4 at end of GameResult).
+    // Real r333 ride trace (both PLUS-skipped and unskipped):
+    //   R333EventS10 start: evt=1/1, sub=0, stop=0x80440100 (1 frame) -> 0x80400900 (during r333s10.evd)
+    //   r333s10 end -> SceSleep(90) -> gameResult(): evt=1/0, stop=0x80400100 -> 0xFF7FFFBF
+    //   ending.sfd movie: evt=1/0, mov=1, stop=0xFFFFFFFF -> movie end: mov=0, evt=1/0, stop=0xFF7FFFBF
+    //   (room-jump 333,2 path returns to stop=0x80440100 after movie end)
+    //   GameResult screen: stop=0xFFFFFFBF -> Results Done: rno0==4, !evt0, title, or leaving r333.
+    static const bool s_r333RealFix = []() {
+        const char* e = std::getenv("RE4_SPEEDRUN_R333_V2");
+        return e == nullptr || e[0] != '0';
+    }();
     if ((s_runActive || !g_srWaiting.load(std::memory_order_relaxed)) && !finished && !s_viewFrozen &&
         room == 0x333u) {
         const bool evt0 = StatusBit(pg, 19);
+        const bool evtSys = StatusBit(pg, 76);
+        const bool sub0 = StatusBit(pg, 13);
         const bool mov0 = StatusBit(pg, 3);
-        if (!s_r333EvtStarted && rno0 == 3u && evt0 && stopFlg == 0x80440100u) {
+        const bool evtStartMatch =
+            stopFlg == 0x80440100u || (s_r333RealFix && evtSys && !sub0 && stopFlg == 0x80400900u);
+        // Only R333EventS10 counts on the ride (evtSys on): it sets room save flag 1 before its event
+        // starts. The collapse cut on the ride (exec_no_ret, flag 3) calls SceEventStart(1) (evtSys on)
+        // and matched the stop words too. Room jump 333,2 enters gameResult() directly (evtSys off).
+        bool s10Ran = true;
+        if (s_r333RealFix && !s_r333EvtStarted && rno0 == 3u && evt0 && evtSys && evtStartMatch) {
+            bool set = false;
+            if (Cheats::RoomSaveFlag(0x333u, 1u, set)) s10Ran = set;
+        }
+        if (!s_r333EvtStarted && rno0 == 3u && evt0 && evtStartMatch && s10Ran) {
             s_r333EvtStarted = true;
+            s_r333RealPath = s_r333RealFix && evtSys;
             if (endPoint == kSpeedrunEndJetskiCutsceneStart) {
                 finishRun("jetski cutscene start", computeGameClock(pauseLrt), computeGameClock(pauseIgt));
             }
@@ -1804,7 +1832,18 @@ void UpdateSpeedrun() {
         if (s_r333EvtStarted && mov0) {
             s_r333MovieSeen = true;
         }
-        if (s_r333MovieSeen && !s_r333MovieEnded && !mov0 && evt0 && stopFlg == 0x80440100u) {
+        // On the ride r333s10.evd never sets the movie bit: the cutscene ends when EvtSys drops
+        // (SceSleep black, stop 0x80400100), before ending.sfd. Ending there keeps the credits out of Jetski End.
+        if (s_r333RealPath && !s_r333MovieSeen && !evtSys && evt0 && !mov0) {
+            s_r333MovieSeen = true;
+            s_r333MovieEnded = true;
+            if (endPoint == kSpeedrunEndJetskiCutsceneEnd) {
+                finishRun("jetski cutscene end", computeGameClock(pauseLrt), computeGameClock(pauseIgt));
+            }
+        }
+        const bool movEndStopMatch =
+            stopFlg == 0x80440100u || (s_r333RealFix && stopFlg == 0xFF7FFFBFu);
+        if (s_r333MovieSeen && !s_r333MovieEnded && !mov0 && evt0 && movEndStopMatch) {
             s_r333MovieEnded = true;
             if (endPoint == kSpeedrunEndJetskiCutsceneEnd) {
                 finishRun("jetski cutscene end", computeGameClock(pauseLrt), computeGameClock(pauseIgt));
@@ -1816,12 +1855,22 @@ void UpdateSpeedrun() {
                 finishRun("results screen", computeGameClock(pauseLrt), computeGameClock(pauseIgt));
             }
         }
-        if (s_r333ResultsSeen && (rno0 == 4u || !evt0)) {
+        if (s_r333ResultsSeen && rno0 == 3u) {
+            s_r333LastLrt = computeGameClock(pauseLrt);
+            s_r333LastIgt = computeGameClock(pauseIgt);
+        }
+        if (s_r333ResultsSeen && (rno0 == 4u || !evt0 || (s_r333RealFix && title))) {
             if (endPoint == kSpeedrunEndResultsDone) {
-                finishRun("results done", computeGameClock(pauseLrt), computeGameClock(pauseIgt));
+                finishRun("results done", s_r333LastLrt != 0u ? s_r333LastLrt : computeGameClock(pauseLrt),
+                          s_r333LastIgt != 0u ? s_r333LastIgt : computeGameClock(pauseIgt));
             }
         }
     } else if (room != 0x333u && room != 0u) {
+        if (s_r333RealFix && s_r333ResultsSeen && !finished && !s_viewFrozen &&
+            endPoint == kSpeedrunEndResultsDone) {
+            finishRun("results done", s_r333LastLrt != 0u ? s_r333LastLrt : computeGameClock(pauseLrt),
+                      s_r333LastIgt != 0u ? s_r333LastIgt : computeGameClock(pauseIgt));
+        }
         resetR333State();
     }
 
@@ -2803,27 +2852,6 @@ void OnRetrace() {
             Memory::TryWrite32(pg + 0x5020u, word | 0x04000000u);
         }
     }
-    // Infinite Health: cSubChar::damageCheck (pl_npc) sets r_no_0=1, m_Work0=7/9 on shotgun/rifle/
-    // explosion hits (dmg.m_Wep 0xD/0x12/0x13) regardless of ashley_life, and move_R0_1 (r_no_1==2)
-    // then directly zeroes pG->ashley_life (+0x4FB8) when the fall ends, bypassing LifeDownSet2.
-    // Switching m_Work0 7->8 / 9->10 (the non-lethal knockback variants) lets Ashley get back up.
-    static const bool s_ashleyInfFix = [] {
-        const char* e = std::getenv("RE4_ASHLEY_INF_FIX");
-        return e == nullptr || e[0] != '0';
-    }();
-    if (s_ashleyInfFix && Cheats::InfiniteHealth() && !SpeedrunMode()) {
-        uint32_t pg = 0, sub = 0, rno = 0, work0 = 0;
-        if (Memory::TryRead32(0x8043D580u, pg) && GuestPointer(pg) &&
-            static_cast<int16_t>(Memory::Read16(pg + 0x4FB8u)) > 0 &&
-            Memory::TryRead32(0x8043DEA4u, sub) && GuestPointer(sub) &&
-            Memory::TryRead32(sub + 0xFCu, rno) && ((rno >> 24) & 0xFFu) == 1u &&
-            Memory::TryRead32(sub + 0x534u, work0) && (work0 == 7u || work0 == 9u)) {
-            const uint32_t next = work0 + 1u; // 7->8 (front get-up), 9->10 (back get-up)
-            Memory::TryWrite32(sub + 0x534u, next);
-            RT_LOGF(RT_TAG_OS, "cheats: infinite health: kept Ashley alive on lethal knockback (m_Work0 %u -> %u)\n",
-                    work0, next);
-        }
-    }
 #if !defined(__ANDROID__)
     // Windows test-only: RE4_TEST_ASHLEY_HIT=<wep hex> injects one cSubChar::dmg hit once Ashley is idle.
     static const int s_testAshleyHit = [] {
@@ -2863,7 +2891,7 @@ void OnRetrace() {
             uint8_t dmgWep = 0, dmgFlag = 0;
             if (GuestPointer(sub)) {
                 Memory::TryRead32(sub + 0xFCu, rno);
-                Memory::TryRead32(sub + 0x534u, work0);
+                Memory::TryRead32(sub + 0x554u, work0);
                 dmgFlag = Memory::Read8(sub + 0x328u);
                 dmgWep = Memory::Read8(sub + 0x32Au);
             }
@@ -3030,7 +3058,12 @@ void ApplyRoomJump() {
 
 void RequestRoomJump(uint16_t room, uint8_t point, float x, float y, float z, float angle, uint8_t part,
                      bool refillLife) {
-    if (SpeedrunMode()) {
+    // RE4_SPEEDRUN_TEST_JUMP=1 (Windows tests): allow the jump so end points can be traced from a loaded save.
+    static const bool s_testJump = [] {
+        const char* e = std::getenv("RE4_SPEEDRUN_TEST_JUMP");
+        return e != nullptr && e[0] == '1';
+    }();
+    if (SpeedrunMode() && !s_testJump) {
         RT_LOGF(RT_TAG_RUNTIME, "stage select: off in Speedrun Mode\n");
         return;
     }
@@ -3451,9 +3484,10 @@ extern "C" void LifeDownSet2_8009FAFC(CpuContext* ctx) {
         const char* e = std::getenv("RE4_LOG_ASHLEY_LIFE");
         return e != nullptr && e[0] != '\0' && e[0] != '0';
     }();
-    if (s_logAshley && emId >= 1u && emId <= 0xDu && Memory::TryRead32(kPGPointer, pGLog) &&
-        Memory::Contains(pGLog + 0x4FB8u, 2u)) {
-        ashBefore = static_cast<int16_t>(Memory::Read16(pGLog + 0x4FB8u));
+    if (s_logAshley && emId <= 0xDu && Memory::TryRead32(kPGPointer, pGLog) &&
+        Memory::Contains(pGLog + 0x4FB4u, 8u)) {
+        const uint32_t logAddr = emId == 0u ? pGLog + 0x4FB4u : pGLog + 0x4FB8u;
+        ashBefore = static_cast<int16_t>(Memory::Read16(logAddr));
     }
     static const bool s_clampEnabled = [] {
         const char* e = std::getenv("RE4_INF_HEALTH_CLAMP");
@@ -3466,8 +3500,9 @@ extern "C" void LifeDownSet2_8009FAFC(CpuContext* ctx) {
         ctx->gpr[6] |= 1u;
     }
     func_8009FAFC(ctx);
-    if (s_logAshley && emId >= 1u && emId <= 0xDu && Memory::Contains(pGLog + 0x4FB8u, 2u)) {
-        const auto ashAfter = static_cast<int16_t>(Memory::Read16(pGLog + 0x4FB8u));
+    if (s_logAshley && emId <= 0xDu && Memory::Contains(pGLog + 0x4FB4u, 8u)) {
+        const uint32_t logAddr = emId == 0u ? pGLog + 0x4FB4u : pGLog + 0x4FB8u;
+        const auto ashAfter = static_cast<int16_t>(Memory::Read16(logAddr));
         RT_LOGF(RT_TAG_RUNTIME,
                 "[ashley-life] LifeDownSet2 lr=0x%08X em=0x%08X id=%u dmg=%d before=%d after=%d alive=%d inf=%d\n",
                 callerLr, em, emId, dmgArg, ashBefore, ashAfter, alive ? 1 : 0, Cheats::InfiniteHealth() ? 1 : 0);
@@ -3491,6 +3526,84 @@ extern "C" void LifeDownSet2_8009FAFC(CpuContext* ctx) {
     }
 }
 REGISTER_NATIVE_FUNCTION_AS(0x8009FAFC, LifeDownSet2_8009FAFC, "LifeDownSet2_8009FAFC");
+
+// cSubChar::moveDamage (0x8006C628; r3 cSubChar*): Ashley's damage routine.
+// Explosive hits (wep 0xD hand grenade, 0x12 rocket launcher, 0x13 mine thrower / red barrel)
+// in cSubChar::dmgReact call LifeDownSet2(this, 9999, 0, 0) and then unconditionally set
+// m_Work0 (+0x554) = 7 (front) or 9 (back). In Wii retail, case 0 (0x8006C6B8) only converts
+// 7->8 and 9->10 for Ashley's Knight Armor costume (pG+0x4FCB == 2, replacing GC DBG_NO_DEATH);
+// otherwise r_no_1 (+0xFD) advances to 2 and 0x8006CB5C writes 0 directly to hp (+0x322) and
+// pG->ashley_life (+0x4FB8), killing her even after LifeDownSet2 refilled her HP.
+// Likewise, a ladder fall (m_Work0 == 11) sets r_no_1 = 10 on landing unless Knight Armor
+// overrides it to m_Work0 = 8, r_no_1 = 5 (0x8006CA98).
+// With Infinite Health on (not Speedrun Mode) and Ashley alive, apply the same non-lethal
+// conversion so she gets back up with full life.
+extern "C" void func_8006C628(CpuContext* ctx);
+extern "C" void SubCharMoveDamage_8006C628(CpuContext* ctx) {
+    constexpr uint32_t kPGPointer = 0x8043D580u;
+    const uint32_t sub = ctx->gpr[3];
+    static const bool s_subBlastFix = [] {
+        const char* e = std::getenv("RE4_INF_HEALTH_SUB_BLAST");
+        return e == nullptr || e[0] != '0';
+    }();
+    static const bool s_logAshley = [] {
+        const char* e = std::getenv("RE4_LOG_ASHLEY_LIFE");
+        return e != nullptr && e[0] != '\0' && e[0] != '0';
+    }();
+
+    uint32_t pG = 0;
+    const bool hasSub = Memory::Contains(sub + 0xFDu, 1u) && Memory::Contains(sub + 0x554u, 4u);
+    const bool hasPG = Memory::TryRead32(kPGPointer, pG) && Memory::Contains(pG + 0x4FB4u, 8u);
+    const uint8_t rNo1Before = hasSub ? Memory::Read8(sub + 0xFDu) : 0xFFu;
+    const int32_t work0Before = hasSub ? static_cast<int32_t>(Memory::Read32(sub + 0x554u)) : -1;
+    const int16_t ashBefore = hasPG ? static_cast<int16_t>(Memory::Read16(pG + 0x4FB8u)) : -1;
+    const bool infOn = Cheats::InfiniteHealth() && !GameTweaks::SpeedrunMode();
+    const bool alive = hasPG && ashBefore > 0;
+
+    bool converted = false;
+    int32_t work0Converted = work0Before;
+    if (s_subBlastFix && infOn && alive && hasSub && rNo1Before == 0u &&
+        (work0Before == 7 || work0Before == 9)) {
+        work0Converted = (work0Before == 7) ? 8 : 10;
+        Memory::Write32(sub + 0x554u, static_cast<uint32_t>(work0Converted));
+        converted = true;
+    }
+
+    func_8006C628(ctx);
+
+    const uint8_t rNo1After = hasSub ? Memory::Read8(sub + 0xFDu) : 0xFFu;
+    if (s_subBlastFix && infOn && alive && hasSub && rNo1Before == 1u && work0Before == 11 &&
+        rNo1After == 10u) {
+        Memory::Write32(sub + 0x554u, 8u);
+        Memory::Write8(sub + 0xFDu, 5u);
+        converted = true;
+        work0Converted = 8;
+    }
+
+    if (converted) {
+        static std::atomic<unsigned> s_logged{0};
+        if (s_logged.fetch_add(1, std::memory_order_relaxed) < 8) {
+            RT_LOGF(RT_TAG_OS, "infinite health: Ashley blast/fall work0 %d -> %d (r_no_1 %u -> %u), life %d\n",
+                    work0Before, work0Converted, rNo1Before,
+                    hasSub ? Memory::Read8(sub + 0xFDu) : 0xFFu,
+                    hasPG ? static_cast<int16_t>(Memory::Read16(pG + 0x4FB8u)) : -1);
+        }
+    }
+
+    if (s_logAshley && hasSub && hasPG) {
+        const uint8_t rNo1Now = Memory::Read8(sub + 0xFDu);
+        const int32_t work0Now = static_cast<int32_t>(Memory::Read32(sub + 0x554u));
+        const int16_t ashAfter = static_cast<int16_t>(Memory::Read16(pG + 0x4FB8u));
+        if (rNo1Before == 0u || ashAfter != ashBefore || converted ||
+            (rNo1Before == 2u && ashAfter <= 0)) {
+            RT_LOGF(RT_TAG_RUNTIME,
+                    "[ashley-life] SubCharMoveDamage r_no_1=%u->%u work0=%d->%d ash=%d->%d inf=%d fix=%d\n",
+                    rNo1Before, rNo1Now, work0Before, work0Now, ashBefore, ashAfter,
+                    infOn ? 1 : 0, s_subBlastFix ? 1 : 0);
+        }
+    }
+}
+REGISTER_NATIVE_FUNCTION_AS(0x8006C628, SubCharMoveDamage_8006C628, "SubCharMoveDamage_8006C628");
 
 // FilterTrans (0x800FB8AC), the game's post-process filters, every frame: while the render mode
 // (pRender at r13-0x74A0, +0x20) is 3, 4 or 6, the screen is 512 x 448 (Screen 0x80332F54 +8 / +0xC
@@ -3834,5 +3947,128 @@ extern "C" void GameLang_TitleNoLangSelect_800272D0(CpuContext* ctx) {
     func_800272D0(ctx);
 }
 REGISTER_NATIVE_FUNCTION_AS(0x800272D0, GameLang_TitleNoLangSelect_800272D0, "GameLang_TitleNoLangSelect_800272D0");
+
+// US disc RB4E08 has Etc/movie.das (11 subtitles for jpn/ger/fra/esp/ita, 0 for eng) and cSofdec
+// (0x80158984..0x80158EE4) loads it and passes pSys->language to mwPlySetSbtlCh, but US Movie/opening.sfd
+// omits the CRI USRINFS/SUBTITLE timing table in private stream 0xBF (present in EUR opening.sfd, +4096 B).
+// When mwPlyGetSbtl (0x8027D05C) returns 0 on opening.sfd for a non-English language, supply the 11 frame
+// intervals from the EUR opening.sfd subtitle table (TUNIT=29970, 1000 ticks/frame). Kill switch: RE4_MOVIE_SUBS_US=0.
+extern "C" void func_8027D05C(CpuContext* ctx);
+extern "C" void GameLang_MovieSubtitles_8027D05C(CpuContext* ctx) {
+    const uint32_t hn = ctx->gpr[3];
+    const uint32_t buf = ctx->gpr[4];
+    const uint32_t bufSize = ctx->gpr[5];
+    func_8027D05C(ctx);
+
+    static const bool s_enabled = [] {
+        const char* e = std::getenv("RE4_MOVIE_SUBS_US");
+        return e == nullptr || e[0] != '0';
+    }();
+    static const bool s_log = std::getenv("RE4_LOG_STATUS") != nullptr || std::getenv("RE4_LOG_MOVIE_SUBS") != nullptr;
+
+    // cSofdec::draw (0x80158F70) passes buf = this + 401, hn = *(this + 8).
+    const uint32_t sofdec = buf - 401u;
+    if (buf < 401u || !Memory::Contains(sofdec, 416u) || Memory::Read32(sofdec + 8u) != hn) {
+        return;
+    }
+    char fname[64] = {};
+    for (size_t i = 0; i + 1 < sizeof(fname); ++i) {
+        const uint8_t c = Memory::Read8(sofdec + 278u + static_cast<uint32_t>(i));
+        fname[i] = static_cast<char>(c);
+        if (c == 0) break;
+    }
+    const uint32_t ch = Memory::Contains(hn + 1344u, 4u) ? Memory::Read32(hn + 1344u) : 1u;
+    const uint32_t fno = Memory::Read32(sofdec + 148u);
+    const uint32_t das = Memory::Read32(sofdec + 412u);
+
+    static uint32_t s_lastHn = 0u;
+    static int s_lastIdx = -1;
+    static uint32_t s_lastFno = 0u;
+    static bool s_loggedStart = false;
+    if (hn != s_lastHn || fno < s_lastFno) {
+        s_lastHn = hn;
+        s_lastIdx = -1;
+        s_loggedStart = false;
+    }
+    s_lastFno = fno;
+
+    if (!s_loggedStart) {
+        s_loggedStart = true;
+        RT_LOGF(RT_TAG_OS, "movie subs: fname=%s ch=%u das=%08X fno=%u orig_ret=%u fallback=%d\n",
+                fname, ch, das, fno, ctx->gpr[3], s_enabled ? 1 : 0);
+    }
+
+    if (ctx->gpr[3] != 0 || !s_enabled || bufSize < 3u || das == 0u) {
+        return;
+    }
+    // Non-English languages only (0=jpn, 3=ger, 4=fra, 5=esp, 6=ita; English 1/2 has 0 entries in movie.das).
+    if (ch == 1u || ch == 2u || ch > 6u) {
+        return;
+    }
+    // Match "opening.sfd" (case-insensitive suffix).
+    auto endsWithOpeningSfd = [](const char* s) {
+        static constexpr char kSuffix[] = "opening.sfd";
+        const size_t n = std::strlen(s);
+        const size_t m = sizeof(kSuffix) - 1u;
+        if (n < m) return false;
+        for (size_t i = 0; i < m; ++i) {
+            if (std::tolower(static_cast<unsigned char>(s[n - m + i])) != kSuffix[i]) return false;
+        }
+        return true;
+    };
+    if (!endsWithOpeningSfd(fname)) {
+        return;
+    }
+
+    struct SubRange {
+        uint32_t startFrame;
+        uint32_t endFrame;
+    };
+    static constexpr SubRange kOpeningSubs[] = {
+        {  64u,  115u},  // 0
+        { 146u,  197u},  // 1
+        { 216u,  354u},  // 2
+        { 356u,  630u},  // 3
+        { 700u,  846u},  // 4
+        { 847u, 1018u},  // 5
+        {1055u, 1201u},  // 6
+        {1202u, 1331u},  // 7
+        {1340u, 1520u},  // 8
+        {1564u, 1744u},  // 9
+        {2105u, 2195u},  // 10
+    };
+    int idx = -1;
+    for (int i = 0; i < static_cast<int>(sizeof(kOpeningSubs) / sizeof(kOpeningSubs[0])); ++i) {
+        if (fno >= kOpeningSubs[i].startFrame && fno < kOpeningSubs[i].endFrame) {
+            idx = i;
+            break;
+        }
+    }
+    // If transitioning directly between two adjacent entries (e.g. 4->5 or 6->7) without an empty frame,
+    // return 0 once so cSofdec::draw clears its printed flag (0x8043E368) before printing the new index.
+    if (idx >= 0 && s_lastIdx >= 0 && idx != s_lastIdx) {
+        s_lastIdx = -1;
+        return;
+    }
+    if (idx != s_lastIdx) {
+        if (s_log) {
+            RT_LOGF(RT_TAG_OS, "movie subs: fno=%u idx=%d -> %d (ch=%u)\n", fno, s_lastIdx, idx, ch);
+        }
+        s_lastIdx = idx;
+    }
+    if (idx < 0) {
+        return;
+    }
+    char num[8];
+    const int len = std::snprintf(num, sizeof(num), "%d", idx);
+    if (len <= 0 || static_cast<uint32_t>(len + 1) > bufSize) {
+        return;
+    }
+    for (int i = 0; i <= len; ++i) {
+        Memory::Write8(buf + static_cast<uint32_t>(i), static_cast<uint8_t>(num[i]));
+    }
+    ctx->gpr[3] = 1u;
+}
+REGISTER_NATIVE_FUNCTION_AS(0x8027D05C, GameLang_MovieSubtitles_8027D05C, "GameLang_MovieSubtitles_8027D05C");
 
 

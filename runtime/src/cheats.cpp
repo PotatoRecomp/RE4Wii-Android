@@ -2735,6 +2735,15 @@ void PlayAsSwitchNow() {
     std::snprintf(why, sizeof(why), "play as: pl_type %d -> %d now", type, want);
     if (RestartRoomHere(pG, why)) s_tried = want;
 }
+
+// Room save flag `no` (RsfCheck: bit 0x80000000 >> no of the word after the record header). Guest thread.
+bool RoomSaveFlag(uint32_t roomId, uint32_t no, bool& set) {
+    const uint32_t rec = RoomSaveRecord(roomId);
+    uint32_t w = 0;
+    if (rec == 0 || no > 31u || !Memory::TryRead32(rec + kRoomSaveFrom, w)) return false;
+    set = (w & (0x80000000u >> no)) != 0;
+    return true;
+}
 } // namespace Cheats
 
 // Play As weapons: ReadWepData (0x80141590, r3 weapon no, r4 variant) picks the weapon module from the

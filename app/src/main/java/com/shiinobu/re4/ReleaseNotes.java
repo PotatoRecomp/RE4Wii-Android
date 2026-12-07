@@ -35,7 +35,7 @@ final class ReleaseNotes {
     }
 
     private static final Entry[] ALL = {
-        new Entry("2.1", "Fixes from the 2.0 reports", "2026-12-05",
+        new Entry("2.1", "Fixes from the 2.0 reports", "2026-12-08",
                 new String[] {
                     "Custom Codes: paste a whole Dolphin cheat file ([Gecko] / $Name) at once, reorder codes with up/down arrows, and edit a code's name or lines.",
                     "Speedrun Mode: shows Loadless Time (LRT), In-Game Time (IGT, keeps running through door loads and pauses in the pause menu like Steam), and optional RTA; stops automatically on the black frame right after the final jetski escape cutscene (with selectable end points).",
@@ -56,7 +56,8 @@ final class ReleaseNotes {
                     "Keyboard & Mouse on Android: right-click aiming on combo keyboard+mouse dongles no longer triggers a stray Enter / OK press.",
                     "Keyboard & Mouse on Android: a right click on combo keyboard+mouse dongles no longer presses OK in the attache case.",
                     "Touch Button Style: new Line Art pictures (by datfooldive) are the default for everyone; the 2.0 icons are now called Minimal, and Item Liquid is now Liquid (Settings > Controls > Touch).",
-                    "Speedrun timer: a save loaded near the end now also stops the timer at the chosen end point instead of running through the credits.",
+                    "Speedrun timer: the end points now work on the real jetski ride (before, only one test path was checked), with or without skipping the cutscene, for a new run and for a save loaded near the end; Jetski End stops right when the escape cutscene ends, before the credits.",
+                    "Game Language: the opening movie now shows subtitles in Spanish, French, German, Italian, and Japanese (the US disc's movie has no subtitle timing, so the port adds it).",
                     "Keyboard & Mouse: aiming with the mouse inside a rifle scope or binoculars is now smooth instead of jumping in coarse steps.",
                     "Play As: in the rope cutscene after Del Lago, the stand-in character's face no longer turns see-through.",
                     "Play As Krauser: his mutated arm keeps its own textures after going through a loading door.",
