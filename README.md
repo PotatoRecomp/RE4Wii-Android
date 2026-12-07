@@ -21,7 +21,7 @@ Port made by xu@shiinobu and coded by Claude Opus 5.5. It is built on [WiiCompil
 
 ## Status
 
-**2.0** (December 2026). Download it from [Releases](../../releases/latest). 1.0 was the first release (the Beta has ended), 1.1 brought smoother 30 and 60 FPS and new controls, 1.2 fixed the 1.1 reports, and 2.0 is the big one: a redesigned Settings menu with the full F10 menu on Android, a Mods folder for disc-file mod packs, smoother 60 FPS, Auto Aim, Macro buttons, Easy QTE on every controller, a Speedrun tab, Custom Codes, and many fixes from your reports.
+**2.1** (December 2026). Download it from [Releases](../../releases/latest). 1.0 was the first release (the Beta has ended), 1.1 brought smoother 30 and 60 FPS and new controls, 1.2 fixed the 1.1 reports, 2.0 was the big one (a redesigned Settings menu with the full F10 menu on Android, a Mods folder for disc-file mod packs, smoother 60 FPS, Auto Aim, Macro buttons, Easy QTE on every controller, a Speedrun tab, Custom Codes), and 2.1 fixes the 2.0 reports and adds Game Language (Spanish, French, German, Italian or Japanese text from the US disc), a full Speedrun timer with LiveSplit-style splits, Line Art touch buttons and Present Every Refresh.
 
 The main game plays on Android and Windows with sound, saving and loading, and Separate Ways runs too. Not every chapter has been played through on every phone yet. In the app, **What's New** lists what each version changed.
 
@@ -47,7 +47,8 @@ The main game plays on Android and Windows with sound, saving and loading, and S
 - Infinix X656 (PowerVR GE8320, Android 10): the screen stays black with sound after the start.
 - Adreno 5xx phones on Android 10 are not supported: their Vulkan driver stops the game on its first screens.
 - Play As is experimental: some cutscenes show Leon's model, and Play As stays off in Separate Ways.
-- Infinite Health can still lose to one very big hit (Krauser on Professional).
+- Separate Ways boulder chase: Easy QTE and Auto QTE may still not be enough on some phones.
+- Gyro Aim does not work in the shooting range minigame yet.
 
 ### Tested phones
 
@@ -119,12 +120,12 @@ Your phone is not here, or runs differently? Send a Share Log (see [Reporting a 
 | Area | What it has |
 |---|---|
 | **In-game menu** | Every setting is in the game's menu (Back, the gear, or F10 with a keyboard): Display, Graphics, Performance, Controls, Save Data, Cheats, Speedrun, Mods and System, with sub-tabs, an info button (i) on every setting, and Restart for the settings that need it. The menu pauses the game and works with touch, a gamepad, a mouse and a keyboard. English and Indonesian. |
-| **Display** | Fill Screen without black bars, Aspect Ratio (4:3 Full Screen too), Real Widescreen (a wider 3D view instead of a stretched one), Camera Distance (Default, 1×, 2×, 3×), Crosshair, Laser Color, Minimap, Brightness. |
-| **Performance** | 60 FPS (Off, Lite, Adaptive or Full; characters, enemies and weapons move at 60), Even Frame Pacing, Frameskip, Low-End and Ultra Low presets, Display Resolution, Dynamic Resolution, Draw Distance, Fog (Full, Light or Off), Disable Effects / Screen Filters / Shadows, GX Thread, Sustained Performance and Thermal Control, Skip Boot. Shaders are prepared before play (on PowerVR while you play, each room's own first), so new areas stutter less. A device profile picks the settings on first start. |
+| **Display** | Game Language (Spanish, French, German, Italian or Japanese text and subtitles from the US disc, the opening movie too; voices stay English), Fill Screen without black bars, Aspect Ratio (4:3 Full Screen too), Real Widescreen (a wider 3D view instead of a stretched one), Camera Distance (Default, 1×, 2×, 3×), Crosshair, Laser Color, Minimap, Brightness. |
+| **Performance** | 60 FPS (Off, Lite, Adaptive or Full; characters, enemies and weapons move at 60), Even Frame Pacing, Frameskip, Low-End and Ultra Low presets, Display Resolution, Dynamic Resolution, Draw Distance, Fog (Full, Light or Off), Disable Effects / Screen Filters / Shadows, GX Thread, Sustained Performance and Thermal Control, Present Every Refresh (smooth screen recordings and streams), Skip Boot. Shaders are prepared before play (on PowerVR while you play, each room's own first), so new areas stutter less. A device profile picks the settings on first start. |
 | **Graphics** | Renderer choice (Vulkan, WebGPU, OpenGL ES experimental), Render Resolution 0.5× to 4×, upscaling, custom GPU drivers. |
 | **Controls** | Grouped into Touch, Gyro, Gamepad, Keyboard & Mouse, Comfort and Macro, each with its own Camera and Aim Sensitivity (up to 6×) and invert. **Touch:** Classic Controller layout with a layout editor that moves, resizes or hides each control, Button Style (Line Art, Minimal or Liquid), Touch Controls Auto (hidden while a gamepad is used), Camera by Touch (Off, Turn Leon or Look Around), Knife by Swipe, a zoom stick that appears by itself in scopes and binoculars. **Gamepad:** remappable buttons and sticks (right stick axes detected by themselves), Gamepad Camera Free or Locked, Alternate Controls, Swap Sticks, Check Gamepad, controller gyro and Game Vibration (Android 12+). **Keyboard & mouse** on Android and Windows: mouse aim, Mouse Camera Free or Locked, rebindable keys (mouse buttons too), a Reload key, wheel zoom. **Comfort:** Easy QTE (any button, key, click or tap answers a prompt), Toggle Aim, Toggle Run, Auto Run, Game Vibration. **Macro:** up to 12 on-screen buttons of your own that press game buttons in order. The left stick starts walking on the smallest push. |
-| **Cheats** | Unlocks, Player, Inventory and Assist: Infinite Health, Infinite Ammo, Item Stack, Largest Attache Case, One-Shot Kills, Auto Aim (Lock Target Body/Head, Lock Mode Hold/Tap), Steady Aim, Auto QTE, Special Weapons at the merchant, and Play As (Ada, HUNK, Krauser or Wesker in Leon's story, in cutscenes and radio calls too, experimental; Replay Cutscene). Custom Codes: your own Dolphin Gecko codes, Gecko ASM codes behind their own switch, turned off by themselves after a crash. |
-| **Speedrun** | Speedrun Mode with a timer that shows IGT, RTA, chapter and last split as you pick, in any corner and size. It pauses during doors, room loads and the pause menu; Timer Start is New Game, Player Control or Manual. Splits go to `speedrun.csv`. |
+| **Cheats** | Unlocks, Player, Inventory and Assist: Infinite Health, Infinite Ammo, Item Stack, Largest Attache Case, One-Shot Kills, Auto Aim (Lock Target Body/Head, Lock Mode Hold/Tap), Steady Aim, Auto QTE, Special Weapons at the merchant, and Play As (Ada, HUNK, Krauser or Wesker in Leon's story, in cutscenes and radio calls too, experimental; Replay Cutscene). Custom Codes: your own Dolphin Gecko codes (paste a whole Dolphin cheat file, reorder and edit codes), Gecko ASM codes behind their own switch, turned off by themselves after a crash. |
+| **Speedrun** | Speedrun Mode with Loadless Time (LRT), In-Game Time (IGT) and optional RTA, in any corner and size; Timer Start is New Game, Player Control or Manual, and the timer stops by itself at the end of the jetski escape (end point of your choice). A LiveSplit-style layout shows splits, the delta against your personal best, gold best segments and the sum of best, with colour themes. Splits go to `speedrun.csv`, bests to `speedrun-pb.json`. |
 | **Mods** | Game Mods (Wii disc-file mod packs, see [Mods](#mods)), RE4 Remake Features and Quick Change, Texture Packs (.png or .dds, Dolphin names), HD Textures, texture dumping. |
 | **Tools** | Performance overlay, Auto Save of each room (off by default), save backup and import, Share Log, Share Shader Cache, What's New, updates from this repository's Releases (Settings > System > Auto Update). |
 
@@ -177,7 +178,8 @@ In the app, open Settings > System > **Share Log**. It puts the logs of the runs
 
 - a new [GitHub issue](../../issues), or
 - the Telegram channel: [t.me/indonesiarecompcomunity](https://t.me/indonesiarecompcomunity), or
-- the Discord server: [discord.gg/QUMGWeJDbr](https://discord.gg/QUMGWeJDbr)
+- the Telegram bug-report bot: [@PotatoRecompsBot](https://t.me/PotatoRecompsBot), or
+- **#issues** on the Discord server: [discord.gg/QUMGWeJDbr](https://discord.gg/QUMGWeJDbr)
 
 A screen recording helps with anything you can see on screen. The logs are also on the phone, one folder per game start: `RE4Wii/Logs/<date and time>/`.
 
@@ -196,7 +198,7 @@ tools\b-android.ps1 -Mode configure   # once
 tools\b-android.ps1 -Mode build       # libmain.so
 tools\b-android.ps1 -Mode stage
 cd app
-..\third_party\gradle\bin\gradle.bat assembleRelease "-Pre4VersionName=2.0" "-Pre4VersionCode=22" --offline
+..\third_party\gradle\bin\gradle.bat assembleRelease "-Pre4VersionName=2.1" "-Pre4VersionCode=23" --offline
 # a Beta: -Pre4Beta "-Pre4BetaNumber=N" ["-Pre4BetaLabel=Final Beta"] [-Pre4BetaTrack=test2]
 # In PowerShell quote each -P...=x.y, or the value splits.
 ```
@@ -231,7 +233,7 @@ This project is built on WiiCompiled. It came here through our Sengoku Basara 2 
 - **[ModernGekko](https://github.com/ExpansionPak/ModernGekko-Template)** / **[RecompCore](https://github.com/aharonahdoot/RecompCore)** (GPL-3.0-or-later / GPL-2.0-or-later): fallback-interpreter design reference and vendored Dolphin PowerPC interpreter source.
 - **[luhaouyu](https://github.com/luhaouyu)**: the Liquid touch button style (PR #42).
 - **[datfooldive](https://github.com/datfooldive)**: the Line Art touch button pictures (PR #84).
-- The testers, whose logs, videos and shader caches made 1.0 through 2.0 what they are.
+- The testers, whose logs, videos and shader caches made 1.0 through 2.1 what they are.
 
 Full third-party license details: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
