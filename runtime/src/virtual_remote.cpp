@@ -349,8 +349,12 @@ void LogGamepadsLocked(uint64_t now) {
             if (gamepad != nullptr && SDL_GetGamepadID(gamepad) == id) port = static_cast<int>(p);
         }
         const char* name = SDL_GetJoystickNameForID(id);
-        char portText[16] = "no port";
-        if (port >= 0) std::snprintf(portText, sizeof(portText), "port %d", port + 1);
+        char portText[32] = "no port";
+        if (port >= 0) {
+            std::snprintf(portText, sizeof(portText), "port %d", port + 1);
+        } else {
+            std::snprintf(portText, sizeof(portText), "no port, opened=%u", PADCount());
+        }
         char line[256];
         std::snprintf(line, sizeof(line), "%s%s (%04x:%04x, %s, %s)", text.empty() ? "" : "; ",
                       name != nullptr ? name : "unnamed", SDL_GetJoystickVendorForID(id),

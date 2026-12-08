@@ -203,6 +203,7 @@ void AudioBackend::CloseAAudioLocked() {
         AAudioStream_close(m_aaudio);
         m_aaudio = nullptr;
     }
+    m_bufferAtMax = false;
 }
 #endif
 
@@ -454,6 +455,10 @@ void AudioBackend::PollUnderrunsLocked() {
     if (m_aaudio == nullptr) {
         return;
     }
+    static const bool s_autoGrow = [] {
+        const char* e = std::getenv("RE4_AUDIO_AUTO_GROW");
+        return e == nullptr || e[0] != '0';
+    }();
     const int32_t xruns = AAudioStream_getXRunCount(m_aaudio);
     const uint32_t delta = xruns > m_lastXruns ? static_cast<uint32_t>(xruns - m_lastXruns) : 0;
     m_lastXruns = xruns;
@@ -461,15 +466,25 @@ void AudioBackend::PollUnderrunsLocked() {
         return;
     }
     m_pendingXruns += delta;
+    if (!s_autoGrow || m_bufferAtMax) {
+        return;
+    }
     const int32_t burst = std::max(AAudioStream_getFramesPerBurst(m_aaudio), 1);
     const int32_t size = AAudioStream_getBufferSizeInFrames(m_aaudio);
     const int32_t capacity = AAudioStream_getBufferCapacityInFrames(m_aaudio);
     const int32_t target = capacity > 0 ? std::min(size + burst, capacity) : (size + burst);
-    if (target > size) {
-        const int32_t grown = AAudioStream_setBufferSizeInFrames(m_aaudio, target);
-        if (grown > size) {
-            RT_LOGF(RT_TAG_AUDIO, "AAudio: %u underruns, device buffer %d -> %d frames\n", delta, size, grown);
+    if (target <= size) {
+        m_bufferAtMax = true;
+        return;
+    }
+    const int32_t grown = AAudioStream_setBufferSizeInFrames(m_aaudio, target);
+    if (grown > size) {
+        RT_LOGF(RT_TAG_AUDIO, "AAudio: %u underruns, device buffer %d -> %d frames\n", delta, size, grown);
+        if (capacity > 0 && grown >= capacity) {
+            m_bufferAtMax = true;
         }
+    } else {
+        m_bufferAtMax = true;
     }
 }
 #endif

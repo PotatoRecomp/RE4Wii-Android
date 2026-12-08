@@ -1134,6 +1134,12 @@ bool g_steadyAimActive = false;  // the guest thread only
 }
 extern "C" void func_8013BDD0(CpuContext* ctx);
 extern "C" void SteadyAim_Pointer_8013BDD0(CpuContext* ctx) {
+    // Touch aim (game_tweaks.cpp ApplyTouchAimDelta) writes pitch directly into m3r with stickX/Y == 0,
+    // so PlWepLockCtrl passes r4 == 0 here and this function would overwrite m3r back to the old sway base
+    // (2.1.1 report). Setting bit 0 on frames where touch aim moved pitch updates the sway base like a stick move.
+    if (ctx->lr == 0x8013B58Cu && GameTweaks::ConsumeTouchAimMovedPitch()) {
+        ctx->gpr[4] |= 1u;
+    }
     static const bool s_env = Cheats::EnvOn("RE4_STEADY_AIM");
     const bool on = (s_env || Cheats::g_steadyAim.load(std::memory_order_relaxed)) && CheatsAllowed();
     const bool outer = g_steadyAimActive;
@@ -2141,7 +2147,8 @@ extern "C" void func_8013B004(CpuContext* ctx);
 // second REGISTER_NATIVE_FUNCTION_AS at the same address in game_tweaks.cpp; only one registration wins,
 // this one did on Android, and touch aim never moved the sight (2.1 report).
 extern "C" void AutoAim_PlWepLockCtrl_8013B004(CpuContext* ctx) {
-    GameTweaks::ApplyTouchAimDelta(ctx->gpr[3]);
+    const uint32_t plArg = ctx->gpr[3];
+    GameTweaks::ApplyTouchAimDelta(plArg);
     static uint32_t s_holdFrames = 0;
     static int s_holdSign = 0;
     uint32_t pl = 0;
@@ -2161,6 +2168,7 @@ extern "C" void AutoAim_PlWepLockCtrl_8013B004(CpuContext* ctx) {
         }
     }
     func_8013B004(ctx);
+    GameTweaks::FinishTouchAimDelta(plArg);
     if (AutoAimDiagOn()) {
         uint32_t plDiag = 0;
         if (Memory::TryRead32(kPPLAddr, plDiag) && Cheats::GuestPointer(plDiag)) {

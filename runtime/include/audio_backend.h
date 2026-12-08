@@ -88,6 +88,7 @@ private:
     std::atomic<bool> m_aaudioLost{false};
     int32_t m_lastXruns = 0;
     uint32_t m_pendingXruns = 0;
+    bool m_bufferAtMax = false;
 #endif
     bool m_useAAudio = false;
     bool m_background = false;

@@ -149,6 +149,9 @@ void record_refresh_present_telemetry(bool duplicate) noexcept {
     const char* v = std::getenv("AURORA_PRESENT_LOG");
     return v != nullptr && v[0] != '\0' && v[0] != '0';
   }();
+  if (!envLog && !present_every_refresh_enabled()) {
+    return;
+  }
   const auto now = PresentClock::now();
   if (windowStart == PresentClock::time_point{}) {
     windowStart = now;

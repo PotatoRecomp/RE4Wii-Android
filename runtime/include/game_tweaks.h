@@ -200,5 +200,7 @@ void ApplyTouchLook(uint32_t qfps);
 // touch drags while aiming, applied in PlWepLockCtrl without the analog stick rate/repCtr cap.
 void TouchAimDelta(float yawDelta, float pitchDelta);
 void ApplyTouchAimDelta(uint32_t pl);
+void FinishTouchAimDelta(uint32_t pl);
+bool ConsumeTouchAimMovedPitch();
 
 } // namespace GameTweaks

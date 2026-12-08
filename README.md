@@ -21,7 +21,7 @@ Port made by xu@shiinobu and coded by Claude Opus 5.5. It is built on [WiiCompil
 
 ## Status
 
-**2.1.1** (December 2026). Download it from [Releases](../../releases/latest). 1.0 was the first release (the Beta has ended), 1.1 brought smoother 30 and 60 FPS and new controls, 1.2 fixed the 1.1 reports, 2.0 was the big one (a redesigned Settings menu with the full F10 menu on Android, a Mods folder for disc-file mod packs, smoother 60 FPS, Auto Aim, Macro buttons, Easy QTE on every controller, a Speedrun tab, Custom Codes), and 2.1 fixes the 2.0 reports and adds Game Language (Spanish, French, German, Italian or Japanese text from the US disc), a full Speedrun timer with LiveSplit-style splits, Line Art touch buttons and Present Every Refresh. 2.1.1 is a hotfix: touch aiming works again (in 2.1 swiping while aiming did not move the sight).
+**2.1.2** (December 2026). Download it from [Releases](../../releases/latest). 1.0 was the first release (the Beta has ended), 1.1 brought smoother 30 and 60 FPS and new controls, 1.2 fixed the 1.1 reports, 2.0 was the big one (a redesigned Settings menu with the full F10 menu on Android, a Mods folder for disc-file mod packs, smoother 60 FPS, Auto Aim, Macro buttons, Easy QTE on every controller, a Speedrun tab, Custom Codes), and 2.1 fixes the 2.0 reports and adds Game Language (Spanish, French, German, Italian or Japanese text from the US disc), a full Speedrun timer with LiveSplit-style splits, Line Art touch buttons and Present Every Refresh. 2.1.1 restored touch aiming; 2.1.2 is a hotfix for vertical touch aiming, gamepads that connected without a port, and Gecko C2 log spam.
 
 The main game plays on Android and Windows with sound, saving and loading, and Separate Ways runs too. Not every chapter has been played through on every phone yet. In the app, **What's New** lists what each version changed.
 
@@ -198,7 +198,7 @@ tools\b-android.ps1 -Mode configure   # once
 tools\b-android.ps1 -Mode build       # libmain.so
 tools\b-android.ps1 -Mode stage
 cd app
-..\third_party\gradle\bin\gradle.bat assembleRelease "-Pre4VersionName=2.1.1" "-Pre4VersionCode=24" --offline
+..\third_party\gradle\bin\gradle.bat assembleRelease "-Pre4VersionName=2.1.2" "-Pre4VersionCode=25" --offline
 # a Beta: -Pre4Beta "-Pre4BetaNumber=N" ["-Pre4BetaLabel=Final Beta"] [-Pre4BetaTrack=test2]
 # In PowerShell quote each -P...=x.y, or the value splits.
 ```

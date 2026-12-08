@@ -3228,6 +3228,36 @@ bool TouchAimDirectEnabled() {
     }();
     return s_on;
 }
+
+bool TouchAimPitchFixEnabled() {
+    static const bool s_on = [] {
+        const char* e = std::getenv("RE4_TOUCH_AIM_PITCH_FIX");
+        return e == nullptr || e[0] != '0';
+    }();
+    return s_on;
+}
+
+// Guest thread only: set when ApplyTouchAimDelta updates m3r pitch so 0x8013BDD0 (weapon sway)
+// stores the new pitch into its sway base instead of overwriting m3r back to the old pitch.
+bool g_touchAimMovedPitch = false;
+int g_touchAimTestMode = -1;
+int g_touchAimTestFrames = 0;
+float g_touchAimTestStartYaw = 0.0f;
+float g_touchAimTestStartPitch = 0.0f;
+
+int TouchAimTestMode() {
+    if (g_touchAimTestMode < 0) {
+        const char* e = std::getenv("RE4_TOUCH_AIM_TEST");
+        if (e != nullptr && std::strcmp(e, "slow") == 0) {
+            g_touchAimTestMode = 1;
+        } else if (e != nullptr && std::strcmp(e, "fast") == 0) {
+            g_touchAimTestMode = 2;
+        } else {
+            g_touchAimTestMode = 0;
+        }
+    }
+    return g_touchAimTestMode;
+}
 } // namespace
 
 void TouchAimDelta(float yawDelta, float pitchDelta) {
@@ -3245,27 +3275,20 @@ void TouchAimDelta(float yawDelta, float pitchDelta) {
 }
 
 void ApplyTouchAimDelta(uint32_t pl) {
+    g_touchAimMovedPitch = false;
     // Test-only: RE4_TOUCH_AIM_TEST=slow|fast injects equal total delta (0.60 rad yaw, 0.40 pitch)
-    // over 20 frames (slow) vs 4 frames (fast) once aiming starts, logging start and end angles.
-    static const int s_testMode = [] {
-        const char* e = std::getenv("RE4_TOUCH_AIM_TEST");
-        if (e == nullptr) return 0;
-        if (std::strcmp(e, "slow") == 0) return 1;
-        if (std::strcmp(e, "fast") == 0) return 2;
-        return 0;
-    }();
-    static int s_testFrames = 0;
-    static float s_testStartYaw = 0.0f, s_testStartPitch = 0.0f;
-    if (s_testMode != 0 && GuestPointer(pl)) {
-        const int totalFrames = (s_testMode == 1) ? 20 : 4;
-        if (s_testFrames == 0) {
+    // over 20 frames (slow) vs 4 frames (fast) once aiming starts, logging start and post-PlWepLockCtrl end angles.
+    const int testMode = TouchAimTestMode();
+    if (testMode != 0 && GuestPointer(pl)) {
+        const int totalFrames = (testMode == 1) ? 20 : 4;
+        if (g_touchAimTestFrames == 0) {
             uint32_t yb = 0, pb = 0;
-            if (Memory::TryRead32(pl + 0xA4u, yb)) s_testStartYaw = FloatOf(yb);
-            if (Memory::TryRead32(kM3rAddr + 4u, pb)) s_testStartPitch = FloatOf(pb);
+            if (Memory::TryRead32(pl + 0xA4u, yb)) g_touchAimTestStartYaw = FloatOf(yb);
+            if (Memory::TryRead32(kM3rAddr + 4u, pb)) g_touchAimTestStartPitch = FloatOf(pb);
         }
-        if (s_testFrames < totalFrames) {
+        if (g_touchAimTestFrames < totalFrames) {
             TouchAimDelta(0.60f / static_cast<float>(totalFrames), 0.40f / static_cast<float>(totalFrames));
-            ++s_testFrames;
+            ++g_touchAimTestFrames;
         }
     }
 
@@ -3294,20 +3317,34 @@ void ApplyTouchAimDelta(uint32_t pl) {
                 if (Memory::TryRead32(kM3rAddr + 8u, stepBits) && FloatOf(stepBits) == 0.0f) {
                     Memory::TryWrite32(kM3rAddr, BitsOf(p));
                 }
+                if (TouchAimPitchFixEnabled()) {
+                    g_touchAimMovedPitch = true;
+                }
             }
         }
     }
-    if (s_testMode != 0) {
-        const int totalFrames = (s_testMode == 1) ? 20 : 4;
-        if (s_testFrames == totalFrames) {
+}
+
+bool ConsumeTouchAimMovedPitch() {
+    if (!g_touchAimMovedPitch) return false;
+    g_touchAimMovedPitch = false;
+    return true;
+}
+
+void FinishTouchAimDelta(uint32_t pl) {
+    g_touchAimMovedPitch = false;
+    const int testMode = TouchAimTestMode();
+    if (testMode != 0 && GuestPointer(pl)) {
+        const int totalFrames = (testMode == 1) ? 20 : 4;
+        if (g_touchAimTestFrames == totalFrames) {
             uint32_t yb = 0, pb = 0;
             const float endYaw = Memory::TryRead32(pl + 0xA4u, yb) ? FloatOf(yb) : 0.0f;
             const float endPitch = Memory::TryRead32(kM3rAddr + 4u, pb) ? FloatOf(pb) : 0.0f;
             RT_LOGF(RT_TAG_RUNTIME,
                     "[touch-aim-test] mode=%s frames=%d dyaw=%.4f dpitch=%.4f\n",
-                    s_testMode == 1 ? "slow" : "fast", totalFrames,
-                    std::remainder(endYaw - s_testStartYaw, 2.0f * kPi), endPitch - s_testStartPitch);
-            ++s_testFrames;  // log once
+                    testMode == 1 ? "slow" : "fast", totalFrames,
+                    std::remainder(endYaw - g_touchAimTestStartYaw, 2.0f * kPi), endPitch - g_touchAimTestStartPitch);
+            ++g_touchAimTestFrames;  // log once
         }
     }
 }

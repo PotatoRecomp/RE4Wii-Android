@@ -35,6 +35,15 @@ final class ReleaseNotes {
     }
 
     private static final Entry[] ALL = {
+        new Entry("2.1.2", "Hotfix", "2026-12-08",
+                new String[] {},
+                new String[] {
+                    "Touch aiming up and down works again: in 2.1.1 dragging sideways moved the sight, but dragging up or down snapped back.",
+                    "Gamepads that showed up in Check Gamepad but did not respond in-game (no port assigned) now connect to Player 1 automatically, including controllers connected after opening the game.",
+                    "Custom Codes: conflicting Gecko C2 codes no longer flood console.log every frame."},
+                new String[] {
+                    "Separate Ways boulder chase: Easy QTE and Auto QTE may still not be enough on some phones. Being looked into.",
+                    "Gyro Aim does not work in the shooting range minigame yet."}),
         new Entry("2.1.1", "Hotfix", "2026-12-08",
                 new String[] {},
                 new String[] {

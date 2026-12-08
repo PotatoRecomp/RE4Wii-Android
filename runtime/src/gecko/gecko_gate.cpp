@@ -425,8 +425,13 @@ bool InstallC2(const std::string& codeName, uint32_t patchAddr, const std::vecto
     const bool isRel = (patchAddr >= 0x90000000u);
     uint32_t& cursor = isRel ? g_relC2Cursor : g_mainC2Cursor;
     const uint32_t limit = isRel ? kRelC2Limit : kMainC2Limit;
+    static std::unordered_set<uint64_t> s_loggedC2Errors;
+    const uint64_t errKey = (static_cast<uint64_t>(std::hash<std::string>{}(codeName)) << 32) ^ patchAddr;
     if (cursor + handlerBytes > limit) {
-        RT_LOGF(RT_TAG_OS, "gecko: C2 buffer full for \"%s\" at 0x%08X\n", codeName.c_str(), patchAddr);
+        if (s_loggedC2Errors.insert(errKey).second) {
+            RT_LOGF(RT_TAG_OS, "gecko: C2 buffer full for \"%s\" at 0x%08X (limit 0x%08X)\n",
+                    codeName.c_str(), patchAddr, limit);
+        }
         return false;
     }
 
@@ -435,8 +440,10 @@ bool InstallC2(const std::string& codeName, uint32_t patchAddr, const std::vecto
     uint32_t branchBack = 0u;
     if (!EncodeRelativeBranch(patchAddr, handlerAddr, branchToHandler) ||
         !EncodeRelativeBranch(handlerAddr + static_cast<uint32_t>(bodyCount * 4u), patchAddr + 4u, branchBack)) {
-        RT_LOGF(RT_TAG_OS, "gecko: C2 branch out of range for \"%s\" at 0x%08X -> 0x%08X\n",
-                codeName.c_str(), patchAddr, handlerAddr);
+        if (s_loggedC2Errors.insert(errKey ^ 1ull).second) {
+            RT_LOGF(RT_TAG_OS, "gecko: C2 branch out of range for \"%s\" at 0x%08X -> 0x%08X\n",
+                    codeName.c_str(), patchAddr, handlerAddr);
+        }
         return false;
     }
 

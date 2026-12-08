@@ -12,6 +12,7 @@
 #include <absl/container/flat_hash_map.h>
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <string>
 #include <utility>
 
@@ -327,6 +328,29 @@ void apply_port_preferences() noexcept {
       claimedControllers[claimedCount++] = fallbackInstance;
     }
   }
+
+  // Fallback for port 0 when saved preferences left port 0 empty (e.g. another controller or stale
+  // Android GUID in controller_ports.dat, 2.1.1 gamepad report): claim the first unassigned pad
+  // without overwriting controller_ports.dat, so a connected gamepad always plays on port 1.
+  static const bool s_autoPadPort = [] {
+    const char* e = std::getenv("RE4_AUTO_PAD_PORT");
+    return e == nullptr || e[0] != '0';
+  }();
+  if (s_autoPadPort) {
+#if !defined(__ANDROID__)
+    const bool allowPort0Fallback = g_portPreferences[0].state != PortPreferenceState::None;
+#else
+    const bool allowPort0Fallback = true;
+#endif
+    if (allowPort0Fallback && get_controller_for_player(0) == nullptr) {
+      for (auto& [instance, controller] : g_GameControllers) {
+        if (effective_player_index(controller) < 0) {
+          assign_player_index(controller, 0);
+          break;
+        }
+      }
+    }
+  }
 }
 
 // SDL only hands out a player index when the device already had a gamepad mapping
@@ -441,6 +465,37 @@ SDL_JoystickID add_controller(SDL_JoystickID which) noexcept {
   }
 
   return -1;
+}
+
+void sync_connected_controllers() noexcept {
+  static const bool s_autoPadPort = [] {
+    const char* e = std::getenv("RE4_AUTO_PAD_PORT");
+    return e == nullptr || e[0] != '0';
+  }();
+  if (!s_autoPadPort) {
+    return;
+  }
+  int count = 0;
+  SDL_JoystickID* ids = SDL_GetJoysticks(&count);
+  if (ids == nullptr) {
+    return;
+  }
+  for (int i = 0; i < count; ++i) {
+    const SDL_JoystickID id = ids[i];
+    if (!SDL_IsGamepad(id) || g_GameControllers.contains(id)) {
+      continue;
+    }
+    const uint16_t vid = SDL_GetJoystickVendorForID(id);
+    const uint16_t pid = SDL_GetJoystickProductForID(id);
+    if (vid == 0x05ac && pid == 3) {
+      continue;
+    }
+    add_controller(id);
+  }
+  SDL_free(ids);
+  if (get_controller_for_player(0) == nullptr && !g_GameControllers.empty()) {
+    apply_port_preferences();
+  }
 }
 
 bool refresh_controller(SDL_JoystickID instance) noexcept {

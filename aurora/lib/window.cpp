@@ -21,6 +21,7 @@
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_timer.h>
 #include <SDL3/SDL_pixels.h>
 
 #include <cstdlib>
@@ -317,6 +318,18 @@ void process_event(SDL_Event& event) {
     });
     break;
   }
+  case SDL_EVENT_JOYSTICK_ADDED: {
+    if (SDL_IsGamepad(event.jdevice.which)) {
+      auto instance = input::add_controller(event.jdevice.which);
+      if (instance != static_cast<SDL_JoystickID>(-1)) {
+        g_events.push_back(AuroraEvent{
+            .type = AURORA_CONTROLLER_ADDED,
+            .controller = instance,
+        });
+      }
+    }
+    break;
+  }
   case SDL_EVENT_GAMEPAD_ADDED: {
     auto instance = input::add_controller(event.gdevice.which);
     g_events.push_back(AuroraEvent{
@@ -388,6 +401,15 @@ const AuroraEvent* poll_events() {
   }
   while (SDL_PollEvent(&event)) {
     process_event(event);
+  }
+  // Catch gamepads hot-plugged while suspended or whose GAMEPAD_ADDED event was missed (Android).
+  {
+    static uint64_t s_lastPadSyncNs = 0;
+    const uint64_t nowNs = SDL_GetTicksNS();
+    if (s_lastPadSyncNs == 0 || nowNs - s_lastPadSyncNs >= 1'000'000'000ull) {
+      s_lastPadSyncNs = nowNs;
+      input::sync_connected_controllers();
+    }
   }
   g_events.push_back(AuroraEvent{
       .type = AURORA_NONE,
